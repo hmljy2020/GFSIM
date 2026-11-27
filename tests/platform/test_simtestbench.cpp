@@ -254,7 +254,7 @@ void TestAssert()
 
     gfsim::SimQueue<bool> flag("flag");
     flag.Write(true);
-    flag.Work();
+    flag.Xfer();
     Check(flag.Read(), "fundamental bool payloads must pass directly by value");
 }
 

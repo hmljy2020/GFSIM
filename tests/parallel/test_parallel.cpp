@@ -61,10 +61,10 @@ private:
 class ObservedQueue final : public SimQueue<RingPacket> {
 public:
     explicit ObservedQueue(std::string name) : SimQueue<RingPacket>(std::move(name)) {}
-    void Work() override {
+    void Xfer() override {
         thread_ = std::this_thread::get_id();
         if (hook_) hook_();
-        SimQueue<RingPacket>::Work();
+        SimQueue<RingPacket>::Xfer();
         ++advances_;
     }
     void Reset() override {
@@ -370,9 +370,9 @@ void Queues(const std::string& tracePath, const std::string& dotPath)
         for (int pass = 0; pass < 2; ++pass) {
             auto packet = std::make_shared<RingPacket>(RingPacket{7, 0});
             q1->Write(packet);
-            q1->Work(); q1->Work();
+            q1->Xfer(); q1->Xfer();
             q0->Write(std::make_shared<RingPacket>(RingPacket{99, 0}));
-            q0->Work(); q0->Work();
+            q0->Xfer(); q0->Xfer();
             std::ostringstream log, report;
             std::ofstream trace(tracePath.c_str());
             sim.GetLogger().SetOutput(log);
@@ -445,9 +445,9 @@ void DelegatedQueues(const std::string& dotPath)
                 // Seed while idle, temporarily disabling the parallel rendezvous.
                 q0->SetHook({}); q1->SetHook({});
                 auto packet = std::make_shared<RingPacket>(RingPacket{7, 0});
-                q1->Write(packet); q1->Work(); q1->Work();
+                q1->Write(packet); q1->Xfer(); q1->Xfer();
                 q0->Write(std::make_shared<RingPacket>(RingPacket{99, 0}));
-                q0->Work(); q0->Work();
+                q0->Xfer(); q0->Xfer();
                 if (workers > 1 && placement != 1) {
                     q0->SetHook([&] { gate.Meet(); });
                     q1->SetHook([&] { gate.Meet(); });

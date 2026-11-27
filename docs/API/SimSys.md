@@ -148,7 +148,7 @@ Module Xfer commits private state and must not inspect queue capacity/contents
 or other modules' concurrently committed state. Perform those decisions during
 Work. There is no additional queue-publication barrier: all module Work finishes
 before any queue advancement, and every queue and module Xfer finishes before
-the next Work. In particular, the legacy queue method named Work performs its
+the next Work. Queue Xfer performs its
 publication in the system Xfer phase; it cannot run concurrently with module
 Work. Parent pre/post traversal and testbench stimulus/check ordering are still
 preserved. See [decision 0014](../decisions/0014-queue-task-affinity.md).

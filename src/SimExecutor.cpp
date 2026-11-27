@@ -102,7 +102,7 @@ void SimExecutor::Worker(std::size_t index)
                 else {
                     // Boundary publication never overlaps module Work. Xfer
                     // commits local state and must not query queue state.
-                    for (SimObj* queue : task.queues) queue->Work();
+                    for (SimObj* queue : task.queues) queue->Xfer();
                     task.root->Xfer();
                 }
             }

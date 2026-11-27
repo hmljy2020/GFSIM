@@ -116,8 +116,8 @@ void TestArbitrationAndBackpressure(std::size_t workers)
     west.Write(firstWest);
     west.Write(nextWest);
     north.Write(firstNorth);
-    west.Work();
-    north.Work();
+    west.Xfer();
+    north.Xfer();
     east.setStall();
     f.sim.EnableTrace(trace);
     f.sim.Step();
@@ -153,7 +153,7 @@ void TestCapacityAtWork(std::size_t workers)
     auto& output = *f.queues.at("link_9_to_10");
     const auto packet = std::make_shared<Packet>(Packet{0, 8, 19, 1});
     input.Write(packet);
-    input.Work();
+    input.Xfer();
     // Fill the output after Build/Reset, without a node Xfer capacity sample.
     output.Write(std::make_shared<Packet>(Packet{1, 8, 19, 2}));
     output.Write(std::make_shared<Packet>(Packet{2, 8, 19, 2}));
@@ -179,7 +179,7 @@ void TestOneConsumptionPerInput(std::size_t workers)
     const auto second = std::make_shared<Packet>(Packet{1, 8, 19, 1});
     input.Write(first);
     input.Write(second);
-    input.Work();
+    input.Xfer();
     f.sim.Step();
     // The first head requests west; the second must wait until the next cycle
     // even though the later east arbitration block has output space.

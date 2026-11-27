@@ -234,8 +234,8 @@ void TestPayloadAndCapacity()
     Check(integers.MaxSize() == 512, "default capacity must be 512");
     integers.Write(7);
     flags.Write(true);
-    integers.Work();
-    flags.Work();
+    integers.Xfer();
+    flags.Xfer();
     Check(integers.Read() == 7 && flags.Read(),
           "small scalar payloads must travel directly by value");
 
@@ -250,7 +250,7 @@ void TestPayloadAndCapacity()
     gfsim::SimQueue<Packet> packets("packets");
     auto packet = std::make_shared<Packet>(9);
     packets.Write(packet);
-    packets.Work();
+    packets.Xfer();
     Check(packets.Read() == packet,
           "class payloads must preserve shared pointer identity");
 }

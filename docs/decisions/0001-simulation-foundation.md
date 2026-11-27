@@ -1,5 +1,9 @@
 # 0001: Simulation foundation
 
+Queue advancement now uses `SimQueue::Xfer()`; `Work()` is empty.
+[Decision 0020](0020-queue-xfer-entrypoint.md) supersedes the historical
+queue Work entry point described below.
+
 Status: provisional
 
 ## Context

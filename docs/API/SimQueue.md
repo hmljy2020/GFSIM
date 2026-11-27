@@ -17,14 +17,20 @@ Raw pointers and `SimQueue<std::shared_ptr<T>>` are rejected. A producer allocat
 | --- | --- |
 | `SimQueue(std::string name = "SimQueue")` / `Name()` | Construct and identify a queue. Give every physical link a descriptive name. |
 | `Build()` | No-op reserved for queue setup. |
-| `Work()` | Commit one pending consumption, refresh the next-cycle write budget, then (unless stalled) decrement delays and publish ready staged entries. |
-| `Xfer()` | No-op; queue `Work()` is the legacy advancement operation, invoked during system Xfer by the owner helper or assigned worker task. |
+| `Work()` | No-op; modules issue queue requests through Write/Pop/Read. Do not schedule queue Work. |
+| `Xfer()` | Commit one pending consumption, refresh the next-cycle write budget, then (unless stalled) decrement delays and publish ready staged entries. Called during system Xfer by the owner helper or assigned worker task. |
 | `Reset()` | Clear staged, visible, delay, and pending-consumption state; release the stall. Capacity and latency remain. |
-| `Setlatency(cycles)` | Set delay for later writes; values 0 and 1 transfer on the next queue `Work()`. |
+| `Setlatency(cycles)` | Set delay for later writes; values 0 and 1 transfer on the next queue `Xfer()`. |
 | `InitMaxSize(size)` | Set capacity in the range **1..512**. Zero, values above 512, or values below current occupancy raise `AssertionError`. Default is 512. |
 | `setStall()` / `unsetStall()` / `getStall()` | Control and inspect transfer suspension. |
 
 `SimQueue<T>` is physically owned through a parent module's `AddInnerQueue()`. `SimSystem::Build()` requires one `BindOutput()` producer and one `BindInput()` consumer for each queue. An unconnected queue or a queue registered at system root fails build. Cyclic connections are valid.
+
+Direct queue users must call `Xfer()` for each boundary, and derived queues must
+override `Xfer()` for advancement instrumentation. Earlier versions advanced in
+`Work()`; it is now empty, not a forwarding compatibility alias. Normal module
+code continues using `AdvanceInnerQueues()`. See
+[decision 0020](../decisions/0020-queue-xfer-entrypoint.md).
 
 ## Data access
 
@@ -92,7 +98,7 @@ Other threads may query `Empty`, `Size`, `Front`, and `Peek`, including through
 ordinary bound-module methods. These read-only queries do not access the
 consumption flag. Producer writes modify staged storage/write occupancy; the
 consumer sets a plain private bool. Neither changes visible storage during Work.
-A pop does not free same-cycle write capacity. Queue `Work()` is advancement,
+A pop does not free same-cycle write capacity. Queue `Xfer()` is advancement,
 called exactly once during system Xfer, by the owner helper or delegated worker
 task. Worker assignment follows the producer subtree, falling back to the
 consumer subtree; queues with neither endpoint on a worker stay on owner traversal.

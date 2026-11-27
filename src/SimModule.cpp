@@ -6,7 +6,7 @@ void SimModule::AdvanceInnerQueues()
 {
     SimSystem* const system = GetSim();
     for (const auto& queue : innerQueues_) {
-        if (!system || !system->DelegatesQueue(queue.get())) queue->Work();
+        if (!system || !system->DelegatesQueue(queue.get())) queue->Xfer();
     }
 }
 

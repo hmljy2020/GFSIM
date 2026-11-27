@@ -208,7 +208,7 @@ Work 中执行普通计算、控制流、就绪判断、state 读写和合法 qu
 Xfer 通常根据组件声明机械生成，不再复制 Work 的条件、循环或计算。Work 已经通过 state 的 written 标志、queue 的 staged 数据和待提交的 Pop 请求记录本拍修改，Xfer 只调用相应的提交或推进接口：
 
 1. 每个本模块拥有的 state 调用一次 `Xfer()`。
-2. 调用 `AdvanceInnerQueues()`，由框架处理本地及委派的 queue 推进，包括提交消费请求和按延迟配置发布写入数据。
+2. 调用 `AdvanceInnerQueues()`，由框架通过 queue 的 `Xfer()` 处理本地及委派的 queue 推进，包括提交消费请求和按延迟配置发布写入数据。queue 的 `Work()` 为空，无需调度。
 3. 调用 `XferChildren()`。
 
 父模块自身 Work 逻辑结束后调用一次 `WorkChildren()`。局部阻塞可以从辅助函数返回，但不能跳过 children 的执行。Xfer 不查询 queue 就绪条件，不访问其他 owner 的 state。串行和并行共用这一骨架，保留 Work 完成后的屏障及 Xfer 完成后的屏障。

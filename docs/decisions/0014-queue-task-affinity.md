@@ -1,5 +1,9 @@
 # 0014: Queue task affinity and independent Xfer commits
 
+Queue advancement now uses `SimQueue::Xfer()`; `Work()` is empty.
+[Decision 0020](0020-queue-xfer-entrypoint.md) supersedes the historical
+queue Work entry point described below.
+
 ## Decision
 
 Separate physical ownership from advancement assignment. Keep AddInnerQueue,

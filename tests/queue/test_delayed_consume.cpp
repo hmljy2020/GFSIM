@@ -20,22 +20,51 @@ void Reject(F action)
     GFSIM_ASSERT(rejected) << "expected failure before mutation";
 }
 
+void WorkDoesNotAdvance()
+{
+    SimQueue<int> q("phase_contract");
+    SimObj& object = q; // Exercise the same virtual dispatch as the framework.
+    q.InitMaxSize(2);
+    q.Setlatency(2);
+    q.Write(10);
+    object.Work();
+    GFSIM_ASSERT(q.Empty() && q.SizeW() == 1 && q.GetRawDelayCycle().front() == 2);
+    object.Xfer();
+    object.Work();
+    GFSIM_ASSERT(q.Empty() && q.GetRawDelayCycle().front() == 1);
+    object.Xfer();
+    GFSIM_ASSERT(q.Size() == 1 && q.Front() == 10);
+
+    q.Pop();
+    q.Write(20);
+    object.Work();
+    GFSIM_ASSERT(q.Front() == 10 && q.Size() == 1 && q.SizeW() == 1 && q.Full());
+    GFSIM_ASSERT(q.GetRawDelayCycle().front() == 2);
+    Reject([&] { q.Pop(); }); // Work must not clear the pending request.
+    object.Xfer();
+    GFSIM_ASSERT(q.Empty() && !q.Full() && q.GetRawDelayCycle().front() == 1);
+    object.Work();
+    GFSIM_ASSERT(q.Empty() && q.GetRawDelayCycle().front() == 1);
+    object.Xfer();
+    GFSIM_ASSERT(q.Size() == 1 && q.Front() == 20 && q.SizeW() == 0);
+}
+
 void VisibleFront()
 {
     SimQueue<int> q("visible");
     q.Write(10);
     q.Write(20);
-    q.Work();
+    q.Xfer();
     const int& front = q.Front();
     q.Pop();
     GFSIM_ASSERT(!q.Empty() && q.Size() == 2 && q.Front() == 10 && q.Peek() == 10);
     GFSIM_ASSERT(&q.Front() == &front && front == 10);
-    q.Work();
+    q.Xfer();
     GFSIM_ASSERT(q.Size() == 1 && q.Front() == 20);
     GFSIM_ASSERT(q.Read() == 20 && !q.Empty() && q.Front() == 20);
-    q.Work();
+    q.Xfer();
     GFSIM_ASSERT(q.Empty());
-    q.Work();
+    q.Xfer();
     GFSIM_ASSERT(q.Empty()) << "consumption commits exactly once";
 
     SimQueue<Packet> packets("handles");
@@ -43,13 +72,13 @@ void VisibleFront()
     auto b = std::make_shared<Packet>(2, RID(2, false));
     packets.Write(a);
     packets.Write(b);
-    packets.Work();
+    packets.Xfer();
     const auto& handle = packets.Front();
     const auto& payload = packets.Peek();
     const auto result = packets.Read();
     GFSIM_ASSERT(result == a && handle == a && packets.Front() == a);
     GFSIM_ASSERT(&payload == a.get() && payload.value == 1 && packets.Size() == 2);
-    packets.Work();
+    packets.Xfer();
     GFSIM_ASSERT(packets.Front() == b && result == a && result->value == 1);
 }
 
@@ -66,16 +95,16 @@ void InvalidConsumption()
                 Reject([&] { q.Read(); });
                 q.Write(a);
                 if (count == 2) q.Write(b);
-                q.Work();
+                q.Xfer();
                 if (firstRead) GFSIM_ASSERT(q.Read() == a);
                 else q.Pop();
                 Reject([&] { if (secondRead) q.Read(); else q.Pop(); });
                 GFSIM_ASSERT(q.Size() == count && q.Front() == a && q.Peek().value == 1);
-                q.Work();
+                q.Xfer();
                 GFSIM_ASSERT(q.Size() == count - 1);
                 if (count == 2) {
                     GFSIM_ASSERT(q.Read() == b);
-                    q.Work();
+                    q.Xfer();
                 }
                 GFSIM_ASSERT(q.Empty());
             }
@@ -90,41 +119,41 @@ void AdmissionLatencyAndStall()
         q.InitMaxSize(2);
         q.Setlatency(0);
         q.Write(1);
-        q.Work();
+        q.Xfer();
         q.Setlatency(latency);
         q.Write(2);
         q.Pop();
         GFSIM_ASSERT(q.Front() == 1 && q.Size() == 1 && q.SizeW() == 1 && q.Full());
         Reject([&] { q.Write(3); });
         q.setStall();
-        q.Work();
+        q.Xfer();
         GFSIM_ASSERT(q.Empty() && q.SizeW() == 1 && !q.Full());
         GFSIM_ASSERT(q.GetRawDelayCycle().front() == latency);
-        q.Work();
+        q.Xfer();
         GFSIM_ASSERT(q.Empty() && q.GetRawDelayCycle().front() == latency);
         q.unsetStall();
         const unsigned boundaries = latency == 0 ? 1 : latency;
         for (unsigned i = 1; i <= boundaries; ++i) {
-            q.Work();
+            q.Xfer();
             GFSIM_ASSERT(q.Size() == (i == boundaries ? 1u : 0u));
             if (i < boundaries) GFSIM_ASSERT(q.GetRawDelayCycle().front() == latency - i);
         }
         GFSIM_ASSERT(q.Read() == 2);
-        q.Work();
-        q.Work();
+        q.Xfer();
+        q.Xfer();
         GFSIM_ASSERT(q.WRBothEmpty());
     }
     SimQueue<int> full("full");
     full.InitMaxSize(1);
     full.Write(1);
-    full.Work();
+    full.Xfer();
     full.Pop();
     GFSIM_ASSERT(full.Full() && !full.Empty());
     Reject([&] { full.Write(2); });
-    full.Work();
+    full.Xfer();
     GFSIM_ASSERT(full.Empty() && !full.Full());
     full.Write(2);
-    full.Work();
+    full.Xfer();
     GFSIM_ASSERT(full.Read() == 2);
 
     // A replacement staged before or after consumption sees the same budget.
@@ -132,12 +161,12 @@ void AdmissionLatencyAndStall()
         SimQueue<int> q("simultaneous");
         q.InitMaxSize(2);
         q.Write(1);
-        q.Work();
+        q.Xfer();
         if (popFirst) q.Pop();
         q.Write(2);
         if (!popFirst) q.Pop();
         GFSIM_ASSERT(q.Front() == 1 && q.Full());
-        q.Work();
+        q.Xfer();
         GFSIM_ASSERT(q.Size() == 1 && q.Front() == 2 && !q.Full());
     }
 }
@@ -148,17 +177,17 @@ void ResetPending()
     q.InitMaxSize(2);
     q.Setlatency(0);
     q.Write(1);
-    q.Work();
+    q.Xfer();
     q.Read();
     q.Write(2);
     q.setStall();
     q.Reset();
     GFSIM_ASSERT(q.WRBothEmpty() && !q.getStall() && !q.Full(1));
     q.Write(3);
-    q.Work();
+    q.Xfer();
     GFSIM_ASSERT(q.Front() == 3 && q.Size() == 1);
     q.Pop();
-    q.Work();
+    q.Xfer();
     GFSIM_ASSERT(q.Empty());
 }
 
@@ -172,7 +201,7 @@ void MaintenanceFlush()
     auto b = std::make_shared<Packet>(2, other);
     q.Write(a);
     q.Write(b);
-    q.Work();
+    q.Xfer();
     q.Setlatency(3);
     q.Write(a);
     q.Setlatency(2);
@@ -188,10 +217,10 @@ void MaintenanceFlush()
     const auto after = q.Snapshot();
     GFSIM_ASSERT(calls == 0 && before.visible == after.visible && before.staged == after.staged);
     GFSIM_ASSERT(before.delays == after.delays && q.Front() == a && q.Size() == 2);
-    q.Work(); // consumes a; staged delays become [2, 1]
+    q.Xfer(); // consumes a; staged delays become [2, 1]
     GFSIM_ASSERT(q.FlushIf(target) == 1);
     GFSIM_ASSERT(q.Front() == b && q.SizeW() == 1 && q.GetRawDelayCycle().front() == 1);
-    q.Work();
+    q.Xfer();
     GFSIM_ASSERT(q.Size() == 2 && q.SizeW() == 0 && q.GetRawDelayCycle().empty());
     GFSIM_ASSERT(q.FlushIf(other) == 2 && q.Empty());
 }
@@ -199,6 +228,7 @@ void MaintenanceFlush()
 
 int main()
 {
+    WorkDoesNotAdvance();
     VisibleFront();
     InvalidConsumption();
     AdmissionLatencyAndStall();

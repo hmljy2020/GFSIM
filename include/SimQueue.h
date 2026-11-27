@@ -120,9 +120,12 @@ public:
         return snapshot;
     }
 
-    void Work() override
+    // Requests are issued by modules during Work; the queue itself has no work.
+    void Work() override {}
+
+    void Xfer() override
     {
-        // Legacy queue advancement runs in system Xfer, after all module Work.
+        // Commit and publish only after all module Work has completed.
         if (popPending_) {
             GFSIM_ASSERT(!readQ.empty()) << Name() << " pending pop from empty queue";
             readQ.pop_front();
@@ -149,10 +152,6 @@ public:
                 delayQ.pop_front();
             }
         }
-    };
-
-    void Xfer() override
-    {
     };
 
     void Reset() override

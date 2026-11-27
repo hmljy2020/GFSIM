@@ -1,5 +1,9 @@
 # 0019: Commit queue consumption at the phase boundary
 
+Queue advancement now uses `SimQueue::Xfer()`; `Work()` is empty.
+[Decision 0020](0020-queue-xfer-entrypoint.md) supersedes the historical
+queue Work entry point described below.
+
 ## Problem and decision
 
 Immediate Pop/Read changed visible queue structure during module Work. A

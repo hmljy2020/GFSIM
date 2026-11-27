@@ -163,8 +163,8 @@ admission is independent of concurrent consumer Pops. Remove capacity caches
 sampled during Xfer or Reset; the queue already maintains the admission count.
 
 Within each system phase independent worker tasks may overlap, but module Work
-and queue publication never overlap. SimQueue::Work() is the legacy publication
-entry point called during system Xfer, not an ordinary module Work task.
+and queue publication never overlap. SimQueue::Xfer() is the publication
+entry point called during system Xfer; the queue's Work is empty and not scheduled.
 
 For an example that varies host Work cost without changing simulated queue
 latency, see [heavy Mesh](../../examples/mesh/HeavyMesh.md). Its pure arithmetic

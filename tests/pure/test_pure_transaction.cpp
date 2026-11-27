@@ -218,15 +218,15 @@ void TestAllPortsAdmitted()
     TwoInTwoOut module(&first, &second, &sum, &product);
 
     first.Write(2);
-    first.Work();
+    first.Xfer();
     module.Work();
     Check(module.Fires() == 0 && first.Size() == 1 && sum.WRBothEmpty(),
           "one missing input must prevent all output writes and input pops");
 
     second.Write(3);
-    second.Work();
+    second.Xfer();
     product.Write(99);
-    product.Work();
+    product.Xfer();
     module.Work();
     Check(module.Fires() == 0 && first.Size() == 1 && second.Size() == 1 &&
               sum.WRBothEmpty() && product.Front() == 99,
@@ -236,16 +236,16 @@ void TestAllPortsAdmitted()
     module.Work();
     Check(module.Fires() == 0 && !first.Empty() && !second.Empty() && sum.WRBothEmpty(),
           "a same-cycle pop must not grant a multi-port transaction");
-    product.Work(); // publish the free slot
+    product.Xfer(); // publish the free slot
     module.Work();
     Check(module.Fires() == 1 && first.Size() == 1 && second.Size() == 1 &&
               sum.SizeW() == 1 && product.SizeW() == 1,
           "outputs stage while input consumption remains pending");
-    first.Work();
-    second.Work();
+    first.Xfer();
+    second.Xfer();
     Check(first.Empty() && second.Empty(), "input consumption commits at the boundary");
-    sum.Work();
-    product.Work();
+    sum.Xfer();
+    product.Xfer();
     Check(sum.Read() == 5 && product.Read() == 6,
           "PURE computation must produce the expected two results");
 }
@@ -255,7 +255,7 @@ void TestWriteCapacity()
     gfsim::SimQueue<int> queue("capacity");
     queue.InitMaxSize(3);
     queue.Write(1);
-    queue.Work();
+    queue.Xfer();
     Check(queue.Read() == 1 && queue.Front() == 1 && queue.Size() == 1 && !queue.Full(1) && queue.Full(2),
           "read must not enlarge this cycle's two-slot write budget");
     queue.Write(2);
@@ -270,12 +270,12 @@ void TestWriteCapacity()
     }
     Check(rejected && queue.SizeW() == 2, "full write must fail without staging a packet");
     queue.setStall();
-    queue.Work();
+    queue.Xfer();
     Check(queue.Empty() && queue.SizeW() == 2 && !queue.Full() && queue.Full(1),
           "a stalled boundary commits consumption without publishing data");
     Check(queue.FlushIf([](int value) { return value == 2; }) == 1 && queue.Full(1),
           "quiescent flush releases its slot only at the next boundary");
-    queue.Work();
+    queue.Xfer();
     Check(queue.SizeW() == 1 && !queue.Full(1) && queue.Full(2),
           "a stalled boundary refreshes the budget after maintenance flush");
     queue.Reset();

@@ -81,7 +81,8 @@ lifecycle methods and the child/queue helper positions shown in the code templat
 Document the selected parallel parent and physical queue owners. Its direct
 child subtrees run on fixed workers; queue advancement follows the producer
 subtree, or the consumer subtree when only that endpoint is on a worker. The
-owner helper skips delegated queues. Xfer commits private state and must not
+owner helper calls queue Xfer and skips delegated queues; queue Work is empty
+and is not scheduled. Xfer commits private state and must not
 query queues or another module's state; perform readiness checks in Work.
 Describe payload ownership after handoff and obey the restricted parallel queue
 API in `docs/API/SimQueue.md`. Other workers may query Front/Peek/Empty/Size during Work, including through methods. Payload mutation must not race with those readers, even after a successful output write. References to the visible front survive consumption requests but must not be retained across advancement, flush, or reset. FlushIf requires quiescence, exclusive access, and no pending consumption. No runtime port or hierarchy changes are allowed.

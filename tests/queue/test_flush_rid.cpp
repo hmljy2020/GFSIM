@@ -38,7 +38,7 @@ void TestExactRidAndDelayAlignment()
     const auto survivor = std::make_shared<Packet>(other, 2);
     queue.Write(survivor);
     queue.Write(std::make_shared<Packet>(rid, 3));
-    queue.Work(); // all three remain staged with one delay cycle left
+    queue.Xfer(); // all three remain staged with one delay cycle left
     queue.Setlatency(1);
     const auto wrappedPacket = std::make_shared<Packet>(wrapped, 4);
     queue.Write(wrappedPacket);
@@ -47,7 +47,7 @@ void TestExactRidAndDelayAlignment()
               queue.GetRawDelayCycle().size() == queue.SizeW() &&
               queue.GetRawDelayCycle().front() == 1,
           "exact RID flush must remove staged matches and aligned delays");
-    queue.Work();
+    queue.Xfer();
     Check(queue.Size() == 2 && queue.SizeW() == 0 &&
               queue.GetRawDelayCycle().empty() && queue.Front() == survivor,
           "surviving packets must keep FIFO order and correct latency");
@@ -90,7 +90,7 @@ void TestExtractorAndComparator()
     queue.Write(std::make_shared<NestedPacket>(first));
     queue.Write(std::make_shared<NestedPacket>(cutoff));
     queue.Write(std::make_shared<NestedPacket>(later));
-    queue.Work();
+    queue.Xfer();
     const auto atOrAfter = [](const gfsim::RID& packet, const gfsim::RID& target) {
         return packet.wrap == target.wrap && packet.value >= target.value;
     };
@@ -103,7 +103,7 @@ void TestExtractorAndComparator()
         return gfsim::RID(static_cast<std::uint32_t>(value), false);
     });
     scalar.Write(5);
-    scalar.Work();
+    scalar.Xfer();
     Check(scalar.FlushIf(first) == 1 && scalar.Empty(),
           "RID extractor must also support value payloads");
 }
