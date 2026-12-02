@@ -77,6 +77,7 @@ public: \
 GFIR_OP(ModuleOp, "gfir.module", mlir::OpTrait::ZeroOperands, mlir::OpTrait::ZeroResults,
         mlir::OpTrait::OneRegion, mlir::OpTrait::SingleBlock, mlir::OpTrait::NoTerminator,
         mlir::OpTrait::IsIsolatedFromAbove, mlir::OpTrait::SymbolTable, mlir::OpAsmOpInterface::Trait)
+GFIR_OP(ParamOp, "gfir.param", mlir::OpTrait::ZeroOperands, mlir::OpTrait::ZeroResults, mlir::OpTrait::ZeroRegions)
 GFIR_OP(StateOp, "gfir.state", mlir::OpTrait::ZeroOperands, mlir::OpTrait::ZeroResults, mlir::OpTrait::ZeroRegions)
 GFIR_OP(QueueOp, "gfir.queue", mlir::OpTrait::ZeroOperands, mlir::OpTrait::ZeroResults, mlir::OpTrait::ZeroRegions)
 GFIR_OP(InstanceOp, "gfir.instance", mlir::OpTrait::ZeroOperands, mlir::OpTrait::ZeroResults, mlir::OpTrait::ZeroRegions)

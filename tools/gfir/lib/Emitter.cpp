@@ -87,7 +87,7 @@ struct Module {
   Operation *op;
   std::string name;
   std::vector<Port> ports;
-  std::vector<Operation*> states, queues, instances, methods;
+  std::vector<Operation*> states, queues, instances, methods, parameters;
   std::map<std::string, Operation*> symbols;
   Operation *work = nullptr;
 };
@@ -133,12 +133,17 @@ Model::Model(mlir::ModuleOp ir) {
         need(!decl.getRegion(0).empty() && decl.getRegion(0).front().getNumArguments() == 0, &decl, "Work requires one block with no arguments");
         attributes(&decl, {}); m.work = &decl; continue;
       }
-      need(isa<StateOp, QueueOp, InstanceOp, MethodOp>(decl), &decl, "expected a declaration or gfir.work");
+      need(isa<ParamOp, StateOp, QueueOp, InstanceOp, MethodOp>(decl), &decl, "expected a declaration or gfir.work");
       auto n = str(&decl, "sym_name"); validName(n, &decl);
       need(n != "self", &decl, "self is reserved for the owning module in connections");
       need(used.insert(n.str()).second, &decl, "duplicate module member"); m.symbols[n.str()] = &decl;
       need(count(&decl) > 0, &decl, "array length must be positive");
-      if (isa<StateOp, QueueOp>(decl)) {
+      if (isa<ParamOp>(decl)) {
+        attributes(&decl, {"sym_name", "type", "initial"});
+        auto value = decl.getAttrOfType<IntegerAttr>("initial");
+        need(scalar(declaredType(&decl)) && value && value.getType() == declaredType(&decl), &decl, "parameter requires a scalar default value");
+        m.parameters.push_back(&decl);
+      } else if (isa<StateOp, QueueOp>(decl)) {
         need(scalar(declaredType(&decl)), &decl, "payload must be i1, i32, or i64");
         if (isa<StateOp>(decl)) {
           attributes(&decl, {"sym_name", "type", "size", "initial"});
@@ -152,7 +157,7 @@ Model::Model(mlir::ModuleOp ir) {
           m.queues.push_back(&decl);
         }
       } else if (isa<InstanceOp>(decl)) {
-        attributes(&decl, {"sym_name", "target", "size", "bindings"}); m.instances.push_back(&decl);
+        attributes(&decl, {"sym_name", "target", "size", "bindings", "parameters"}); m.instances.push_back(&decl);
       } else {
         attributes(&decl, {"sym_name", "arg_names", "function_type", "const"});
         need(!decl.hasAttr("const") || isa<UnitAttr>(decl.getAttr("const")), &decl, "const must be a unit attribute");
@@ -274,6 +279,16 @@ void checkConnections(Model &model, Module &m) {
   }
   for (auto *instance : m.instances) {
     auto &child = model.target(instance);
+    need(!instance->hasAttr("parameters") || isa<DictionaryAttr>(instance->getAttr("parameters")),
+         instance, "instance parameters must be a dictionary");
+    if (auto config = instance->getAttrOfType<DictionaryAttr>("parameters")) {
+      for (auto entry : config) {
+        auto found = child.symbols.find(entry.getName().str());
+        need(found != child.symbols.end() && isa<ParamOp>(found->second), instance, "unknown instance parameter");
+        auto value = dyn_cast<IntegerAttr>(entry.getValue());
+        need(value && value.getType() == declaredType(found->second), instance, "instance parameter type mismatch");
+      }
+    }
     auto bindings = instance->getAttrOfType<DictionaryAttr>("bindings");
     need(bindings && bindings.size() == child.ports.size(), instance, "instance bindings must match all interfaces");
     for (int64_t i = 0; i < count(instance); ++i) {
@@ -337,12 +352,17 @@ void BodyEmitter::call(Operation *op, unsigned indent) {
     targetType = v.getType(); receiver = value(v, op);
   } else {
     auto name = str(op, "receiver");
-    auto it = module.symbols.find(name.str());
-    need(it != module.symbols.end() && isa<StateOp>(it->second), op, "symbol receiver must be a local state");
-    auto *state = it->second;
-    targetType = declaredType(state);
-    if (state->hasAttr("size")) targetType = ArrayType::get(count(state), targetType);
-    receiver = field(name); kind = "state";
+    if (name == "self") {
+      targetType = ResourceType::module(op->getContext(), module.name, ro);
+      receiver = "this";
+    } else {
+      auto it = module.symbols.find(name.str());
+      need(it != module.symbols.end() && isa<ParamOp, StateOp>(it->second), op, "symbol receiver must be a local state, parameter or self");
+      auto *state = it->second;
+      targetType = declaredType(state);
+      if (state->hasAttr("size")) targetType = ArrayType::get(count(state), targetType);
+      receiver = field(name); kind = isa<ParamOp>(state) ? "param" : "state";
+    }
   }
   auto array = dyn_cast<ArrayType>(targetType);
   need(bool(array) == hi.getValue(), op, "array call requires exactly one index; scalar call requires none");
@@ -359,6 +379,11 @@ void BodyEmitter::call(Operation *op, unsigned indent) {
   auto args = op->getOperands().drop_front(pos);
   SmallVector<Type> inputs, results;
   auto name = str(op, "method");
+  if (kind == "param") {
+    need(name == "read" && args.empty() && op->getNumResults() == 1 && op->getResult(0).getType() == targetType,
+         op, "parameter only supports read() with its scalar result type");
+    expression(op, receiver, indent); return;
+  }
   std::string cppMethod;
   bool readOnly = false;
   if (kind == "state") {
@@ -530,6 +555,10 @@ std::map<std::string, std::string> generate(Model &model, Module &m) {
   std::map<std::string, std::string> vars;
   vars["MODULE_NAME"] = m.name;
   auto ctorParams = params(m, false);
+  for (auto *param : m.parameters) {
+    if (!ctorParams.empty()) ctorParams += ", ";
+    ctorParams += cppScalar(declaredType(param)) + " config_" + str(param, "sym_name").str();
+  }
   vars["CTOR_PARAMS"] = ctorParams.empty() ? "" : ", " + ctorParams;
   vars["REF_PARAMS"] = params(m, true);
   std::ostringstream declarations, init, ctor, prepare, connect, bind, methods, xfer, reset, report, doc, requiredRefs;
@@ -548,6 +577,12 @@ std::map<std::string, std::string> generate(Model &model, Module &m) {
       if (r.kind() == "module") requiredRefs << "    GFSIM_ASSERT(" << field(p.name) << suffix << " != nullptr) << " << quote("unbound module reference: " + p.name) << ";\n";
     }
     doc << "- `" << p.name << "`: `" << cppType(p.type) << "`, " << r.kind().str() << ".\n";
+  }
+  for (auto *param : m.parameters) {
+    auto n = str(param, "sym_name");
+    declarations << "    const " << cppScalar(declaredType(param)) << " " << field(n) << ";\n";
+    init << ",\n      " << field(n) << "(config_" << n.str() << ")";
+    doc << "- Parameter `" << n.str() << "`: immutable scalar constructor configuration.\n";
   }
   for (auto *state : m.states) {
     auto type = "gfsim::SimState<" + cppScalar(declaredType(state)) + ">";
@@ -595,6 +630,12 @@ std::map<std::string, std::string> generate(Model &model, Module &m) {
       prepare << "    auto " << v << " = std::make_shared<" << child.name << ">(" << quote(objectName(instance, j));
       for (auto &p : child.ports) if (cast<ResourceType>(element(p.type)).kind() != "module")
         prepare << ", " << adapted(bound(model, m, instance, p, j), p.type);
+      for (auto *param : child.parameters) {
+        auto value = param->getAttrOfType<IntegerAttr>("initial");
+        if (auto config = instance->getAttrOfType<DictionaryAttr>("parameters"))
+          if (auto provided = config.getAs<IntegerAttr>(str(param, "sym_name"))) value = provided;
+        prepare << ", " << integer(value);
+      }
       prepare << ");\n    " << item(instance, j) << " = " << v << ".get();\n    AddSubmodule(" << v << ");\n"
               << "    " << v << "->gfir_prepare();\n";
       connect << "    " << item(instance, j) << "->gfir_bind_refs(";

@@ -121,3 +121,7 @@ Router 判定和状态 getter。两版均保留 24 条原生 SimQueue、同一 R
 [GFIR 生成版](results/kunpeng920-gfir-comparison-final.csv)和
 [手写版](results/kunpeng920-handwritten-comparison-final.csv)；此前优化过程见
 [性能记录](results/README.md)。
+
+后续提速方向记录于[稀疏激活调度预想](../../docs/decisions/0029-sparse-activation-scheduling-proposal.md)：
+先尝试活跃队列列表，再考虑按依赖变化及预约时间唤醒模块，保留逐拍 Work/Xfer
+语义。该方案尚未实现，暂无性能数据。

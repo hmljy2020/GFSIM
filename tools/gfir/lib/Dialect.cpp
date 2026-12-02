@@ -13,7 +13,7 @@ ResourceType ResourceType::module(MLIRContext *c, StringRef target, bool ro) {
 }
 GFIRDialect::GFIRDialect(MLIRContext *ctx) : Dialect(getDialectNamespace(), ctx, TypeID::get<GFIRDialect>()) {
   addTypes<ResourceType, ArrayType>();
-  addOperations<ModuleOp, StateOp, QueueOp, InstanceOp, WorkOp, MethodOp,
+  addOperations<ModuleOp, ParamOp, StateOp, QueueOp, InstanceOp, WorkOp, MethodOp,
                 CallOp, ReturnOp, ProgressOp, TerminateOp>();
 }
 Type GFIRDialect::parseType(DialectAsmParser &p) const {
@@ -144,11 +144,11 @@ ParseResult parseOperation(OpAsmParser &p, OperationState &s) {
     if (region->empty()) region->emplaceBlock();
     return success();
   }
-  if (name == "gfir.state" || name == "gfir.queue") {
+  if (name == "gfir.param" || name == "gfir.state" || name == "gfir.queue") {
     Type t;
     if (symbol(p, s) || extent(p, s) || p.parseColonType(t)) return failure();
     s.addAttribute("type", TypeAttr::get(t));
-    if (name == "gfir.state") {
+    if (name == "gfir.state" || name == "gfir.param") {
       Attribute value;
       if (p.parseEqual() || p.parseAttribute(value, t, "initial", s.attributes)) return failure();
     } else if (p.parseOptionalAttrDict(s.attributes)) return failure();
@@ -170,7 +170,7 @@ ParseResult parseOperation(OpAsmParser &p, OperationState &s) {
       if (p.parseRBrace()) return failure();
     }
     s.addAttribute("bindings", bindings.getDictionary(p.getContext()));
-    return success();
+    return p.parseOptionalAttrDictWithKeyword(s.attributes);
   }
   if (name == "gfir.call") {
     OpAsmParser::UnresolvedOperand receiver, index;
@@ -254,7 +254,7 @@ void printOperation(Operation *op, OpAsmPrinter &p) {
     return;
   }
   if (isa<WorkOp>(op)) { p << " "; p.printRegion(op->getRegion(0), false, true); return; }
-  if (isa<StateOp, QueueOp, InstanceOp>(op)) {
+  if (isa<ParamOp, StateOp, QueueOp, InstanceOp>(op)) {
     p << " "; p.printSymbolName(str("sym_name"));
     if (auto n = op->getAttrOfType<IntegerAttr>("size")) p << "[" << n.getInt() << "]";
     if (isa<InstanceOp>(op)) {
@@ -262,9 +262,10 @@ void printOperation(Operation *op, OpAsmPrinter &p) {
       llvm::interleaveComma(op->getAttrOfType<DictionaryAttr>("bindings"), p, [&](NamedAttribute a) {
         p << a.getName().getValue() << " = "; printPath(p, cast<ArrayAttr>(a.getValue()));
       }); p << "}";
+      p.printOptionalAttrDictWithKeyword(op->getAttrs(), {"sym_name", "target", "size", "bindings"});
     } else {
       p << " : " << op->getAttrOfType<TypeAttr>("type").getValue();
-      if (isa<StateOp>(op)) { p << " = "; p.printAttributeWithoutType(op->getAttr("initial")); }
+      if (isa<ParamOp, StateOp>(op)) { p << " = "; p.printAttributeWithoutType(op->getAttr("initial")); }
       else p.printOptionalAttrDict(op->getAttrs(), {"sym_name", "size", "type"});
     }
     return;

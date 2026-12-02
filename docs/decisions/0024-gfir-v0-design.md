@@ -370,3 +370,4 @@ gfir.call 不因返回 SSA 值、方法名为 read 或目标具有 const 限定�
 - [模块方法引用](0017-module-method-bindings.md)
 - [延迟消费语义](0019-delayed-queue-consumption.md)
 - [队列 Xfer 入口](0020-queue-xfer-entrypoint.md)
+- [RuleIR 的 rule 与分层 method guard 设计](0030-ruleir-guard-design.md)

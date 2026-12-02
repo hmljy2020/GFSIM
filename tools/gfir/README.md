@@ -2,7 +2,7 @@
 
 GFIR 是生成 GFSIM C++11 模型的 MLIR dialect。上层已经给出的就绪条件、控制流和调用顺序会直接翻译；后端生成类、静态连接和五个生命周期方法。
 
-实现只包含 dialect、直接 C++ emitter 和命令行工具。使用 MLIR 自己的 SSA、类型、`arith` 和 `scf.if`，没有另写文本 DSL，也没有引入优化 pass、自动仲裁或事务推导。
+GFIR 实现包含 dialect、直接 C++ emitter 和命令行工具。使用 MLIR 自己的 SSA、类型、`arith` 和 `scf.if`，没有另写文本 DSL。上层 RuleIR 另行推导 guard 并转换为 GFIR，GFIR 后端继续直接执行已明确的逻辑。
 
 ## 构建和运行
 
@@ -48,3 +48,17 @@ SSA 接收对象的类型写在方法签名前，下标的类型写在方括号�
 `--emit-mlir` 解析并打印规范文本，可用于上层调试；完整 GFIR 语义与连接检查在 C++ 翻译时执行。`--templates DIR` 可以指定模板目录，默认使用本工具随附的模板。
 
 更完整的接口和限制见 [GFIR API](../../docs/API/GFIR.md)，设计依据见 [0024](../../docs/decisions/0024-gfir-v0-design.md)。
+
+## 上层 RuleIR
+
+同一构建还提供 `ruleir-translate`。它增加显式 rule、method 和 guard，保留逐层
+guard 调用，再生成 `if fire` 包围的执行逻辑。
+
+```sh
+build/gfir/ruleir-translate tools/gfir/examples/ruleir/pipeline.mlir -o build/rules.gfir.mlir
+build/gfir/gfir-translate build/rules.gfir.mlir -o build/rules-generated
+```
+
+只新增三个 operation，结构、数组和调用沿用 GFIR。完整语法与首版限制见
+[RuleIR API](../../docs/API/RuleIR.md)，示例见 [ruleir/pipeline.mlir](examples/ruleir/pipeline.mlir)。
+`ruleir_end_to_end` 测试完成转换、C++11 编译、嵌套方法、背压、返回值和实例数组仿真。

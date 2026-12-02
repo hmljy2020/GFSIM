@@ -17,10 +17,18 @@ target_link_libraries(GFIRDialect PUBLIC MLIRIR MLIRParser MLIRArithDialect MLIR
 add_executable(gfir-translate lib/Main.cpp lib/Emitter.cpp)
 target_link_libraries(gfir-translate PRIVATE GFIRDialect)
 target_compile_definitions(gfir-translate PRIVATE GFIR_TEMPLATE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/templates")
+add_library(RuleIRDialect lib/RuleDialect.cpp lib/RuleLowering.cpp)
+target_link_libraries(RuleIRDialect PUBLIC GFIRDialect)
+add_executable(ruleir-translate lib/RuleMain.cpp)
+target_link_libraries(ruleir-translate PRIVATE RuleIRDialect)
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   add_test(NAME gfir_end_to_end COMMAND ${Python3_EXECUTABLE}
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/run.py $<TARGET_FILE:gfir-translate>
     ${CMAKE_CURRENT_BINARY_DIR}/e2e ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+  add_test(NAME ruleir_end_to_end COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ruleir/run.py
+    $<TARGET_FILE:ruleir-translate> $<TARGET_FILE:gfir-translate>
+    ${CMAKE_CURRENT_BINARY_DIR}/ruleir-e2e ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 endif()

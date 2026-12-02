@@ -2,7 +2,12 @@ module {
   gfir.module @Empty() {}
   gfir.module @Idle() { gfir.work {} }
   gfir.module @Cell() {
+    gfir.param @tag : i32 = 7
     gfir.state @value : i32 = 0
+    gfir.method @Tag() -> i32 attributes {const} {
+      %v = gfir.call @tag::@read() : () -> i32
+      gfir.return %v : i32
+    }
     gfir.method @Get() -> i32 attributes {const} {
       %v = gfir.call @value::@read() : () -> i32
       gfir.return %v : i32
@@ -86,7 +91,7 @@ module {
   }
   gfir.module @Containers() {
     gfir.queue @links[2] : i32 {capacity = 2, latency = 2}
-    gfir.instance @banks[2] of @Cell {}
+    gfir.instance @banks[2] of @Cell {} attributes {parameters = {tag = 17 : i32}}
     gfir.instance @source of @ArraySource {outputs = @links}
     gfir.instance @lanes[2] of @Lane {input = @links, bank = @banks}
     gfir.instance @reader of @ArrayReader {banks = @banks}

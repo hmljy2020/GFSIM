@@ -77,6 +77,8 @@ static void containers(const std::string& directory)
     std::ostringstream trace;
     sim.EnableTrace(trace);
     GFSIM_ASSERT(top->Objects().size() == 13);
+    GFSIM_ASSERT(top->gfir_get_banks()[0]->Tag() == 17 && top->gfir_get_banks()[1]->Tag() == 17);
+    GFSIM_ASSERT(top->gfir_get_holder()->gfir_get_nested()->Tag() == 7);
     for (unsigned i = 0; i < 8; ++i) {
         sim.Step();
         GFSIM_ASSERT(top->gfir_get_left()->Get() == i + 1);
@@ -94,6 +96,7 @@ static void containers(const std::string& directory)
     catch (const gfsim::AssertionError&) { badIndex = true; }
     GFSIM_ASSERT(badIndex);
     sim.Reset();
+    GFSIM_ASSERT(top->gfir_get_banks()[0]->Tag() == 17);
     GFSIM_ASSERT(top->gfir_get_reader()->At(0) == 0 && top->gfir_get_reader()->At(1) == 0);
     for (unsigned i = 0; i < 8; ++i) sim.Step();
     GFSIM_ASSERT(top->gfir_get_reader()->At(0) == 14 && top->gfir_get_reader()->At(1) == 16);
