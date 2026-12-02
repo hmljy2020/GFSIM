@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.20)
+project(CalendarMesh LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(GFIR_TRANSLATE "" CACHE FILEPATH "Path to built gfir-translate")
+set(CALENDAR_IR "${CMAKE_CURRENT_SOURCE_DIR}/mesh.mlir" CACHE FILEPATH "Standalone Calendar mesh GFIR input")
+if(NOT EXISTS "${GFIR_TRANSLATE}")
+    message(FATAL_ERROR "Set GFIR_TRANSLATE to the built gfir-translate executable")
+endif()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+get_filename_component(GFSIM_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(BUILD_TESTING OFF CACHE BOOL "Build core tests separately" FORCE)
+add_subdirectory("${GFSIM_ROOT}" gfsim EXCLUDE_FROM_ALL)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+execute_process(COMMAND "${GFIR_TRANSLATE}" "${CALENDAR_IR}"
+    -o "${CMAKE_CURRENT_BINARY_DIR}/generated" COMMAND_ERROR_IS_FATAL ANY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CALENDAR_IR}" "${GFIR_TRANSLATE}")
+include("${CMAKE_CURRENT_BINARY_DIR}/generated/model.cmake")
+add_executable(calendar-mesh main.cpp CalendarBench.cpp)
+target_link_libraries(calendar-mesh PRIVATE gfir_generated_model)
+enable_testing()
+add_test(NAME calendar_mesh COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/verify.py" "$<TARGET_FILE:calendar-mesh>"
+    "${CMAKE_CURRENT_BINARY_DIR}")

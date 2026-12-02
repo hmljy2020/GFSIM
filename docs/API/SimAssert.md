@@ -4,6 +4,8 @@ Header: `include/SimAssert.h`. Namespace: `gfsim`. Requires C++11.
 
 Use `GFSIM_ASSERT(condition) << context` for internal invariants. The condition is evaluated once. On failure, the temporary assertion stream throws `gfsim::AssertionError` with the expression, source file, line, function, and optional streamed context. The check remains active in release builds.
 
+Successful checks do not construct a diagnostic stream or initialize failure metadata. The `<<` operand expressions are still evaluated, as before; their values are formatted only on failure. This avoids stream/locale overhead in per-cycle invariants without disabling checks or changing expression evaluation.
+
 ```cpp
 #include "SimAssert.h"
 

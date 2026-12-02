@@ -32,6 +32,12 @@ override `Xfer()` for advancement instrumentation. Earlier versions advanced in
 code continues using `AdvanceInnerQueues()`. See
 [decision 0020](../decisions/0020-queue-xfer-entrypoint.md).
 
+An empty queue with no pending consumption takes a fast path in `Xfer()`: it
+refreshes occupancy to zero and retains the delay-metadata invariant check
+(subject to the existing stall rule). Nonempty queues compute occupancy once
+for both capacity validation and the next-cycle write budget. Every scheduled
+queue still receives its normal `Xfer()` call.
+
 ## Data access
 
 | Method | Contract |

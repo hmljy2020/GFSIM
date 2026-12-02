@@ -24,11 +24,9 @@ AssertionError::AssertionError(const char* expression, const char* file,
 {
 }
 
-AssertStream::~AssertStream() noexcept(false)
+void AssertStream::Fail()
 {
-    if (!passed_) {
-        throw AssertionError(expression_, file_, line_, function_, detail_.str());
-    }
+    throw AssertionError(expression_, file_, line_, function_, detail_->str());
 }
 
 } // namespace gfsim

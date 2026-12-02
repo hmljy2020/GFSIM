@@ -1,0 +1,37 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 46K of event 'cpu-clock:u'
+# Event count (approx.): 11706250000
+#
+# Overhead  Command  Shared Object          Symbol
+# ........  .......  .....................  ...................................................................................................................
+#
+    13.33%  before   libstdc++.so.6.0.36    [.] std::basic_ios<char, std::char_traits<char> >::_M_cache_locale
+     8.83%  before   libstdc++.so.6.0.36    [.] std::locale::locale
+     8.45%  before   libstdc++.so.6.0.36    [.] std::locale::~locale
+     7.70%  before   libstdc++.so.6.0.36    [.] std::locale::_S_initialize
+     5.77%  before   before                 [.] gfsim::SimQueue<unsigned int>::Xfer
+     4.97%  before   before                 [.] gfsim::SimModule::GetSim
+     4.70%  before   libstdc++.so.6.0.36    [.] std::ios_base::ios_base
+     3.98%  before   before                 [.] gfsim::AssertStream::~AssertStream
+     3.72%  before   libstdc++.so.6.0.36    [.] std::locale::operator=
+     3.27%  before   libstdc++.so.6.0.36    [.] std::ios_base::_M_init
+     3.25%  before   libstdc++.so.6.0.36    [.] std::__cxx11::basic_ostringstream<char, std::char_traits<char>, std::allocator<char> >::basic_ostringstream
+     3.15%  before   libc.so.6              [.] pthread_once
+     3.09%  before   libstdc++.so.6.0.36    [.] std::locale::id::_M_id
+     2.68%  before   libstdc++.so.6.0.36    [.] std::basic_ios<char, std::char_traits<char> >::init
+     2.59%  before   before                 [.] gfsim::SimModule::AdvanceInnerQueues
+     2.48%  before   libstdc++.so.6.0.36    [.] std::ios_base::_M_dispose_callbacks
+     1.67%  before   libstdc++.so.6.0.36    [.] std::ios_base::_M_call_callbacks
+     1.30%  before   libstdc++.so.6.0.36    [.] std::ios_base::~ios_base
+     1.11%  before   before                 [.] gfsim::SimModule::WorkChildren
+     1.10%  before   libstdc++.so.6.0.36    [.] std::locale::locale@plt
+     1.04%  before   before                 [.] gfsim::SimModule::XferChildren
+
+
+#
+# (Tip: To show assembler sample contexts use perf record -b / perf script -F +brstackinsn --xed)
+#

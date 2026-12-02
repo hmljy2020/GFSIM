@@ -126,15 +126,24 @@ public:
     void Xfer() override
     {
         // Commit and publish only after all module Work has completed.
+        if (writeQ.empty() && readQ.empty() && !popPending_) {
+            // Empty queues have zero occupancy. Preserve the staged metadata
+            // check (and the existing stall behavior) without deque size math.
+            writeOccupancy = 0;
+            GFSIM_ASSERT(stall || delayQ.empty())
+                << Name() << " staged data/delay metadata are misaligned";
+            return;
+        }
         if (popPending_) {
             GFSIM_ASSERT(!readQ.empty()) << Name() << " pending pop from empty queue";
             readQ.pop_front();
             popPending_ = false;
         }
         // Publishing entries changes their visibility, not total occupancy.
-        GFSIM_ASSERT(readQ.size() + writeQ.size() <= maxQSize)
+        const std::size_t occupancy = readQ.size() + writeQ.size();
+        GFSIM_ASSERT(occupancy <= maxQSize)
             << Name() << " capacity exceeded";
-        writeOccupancy = Size() + SizeW();
+        writeOccupancy = static_cast<uint32_t>(occupancy);
         if (stall) {
             return;
         }

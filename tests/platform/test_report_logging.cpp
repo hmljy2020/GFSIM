@@ -84,6 +84,25 @@ void TestLogger()
           "log sink must be replaceable");
 }
 
+void TestAssertionDiagnostics()
+{
+    int evaluated = 0, context = 0;
+    GFSIM_ASSERT(++evaluated == 1) << ++context << std::endl;
+    Check(evaluated == 1 && context == 1,
+          "assertion condition and context expressions retain evaluation semantics");
+    bool caught = false;
+    try {
+        GFSIM_ASSERT(++evaluated == 1) << "value=" << std::hex << 26 << std::endl;
+    } catch (const gfsim::AssertionError& error) {
+        const std::string message = error.what();
+        caught = message.find("++evaluated == 1") != std::string::npos &&
+                 message.find("test_report_logging.cpp:") != std::string::npos &&
+                 message.find("TestAssertionDiagnostics") != std::string::npos &&
+                 message.find("value=1a\n") != std::string::npos;
+    }
+    Check(caught && evaluated == 2, "failed assertion preserves type, location and formatting");
+}
+
 class ReportingModule final : public gfsim::SimModule {
 public:
     explicit ReportingModule(gfsim::SimSystem* system)
@@ -147,6 +166,7 @@ int main()
     try {
         TestReporter();
         TestLogger();
+        TestAssertionDiagnostics();
         TestSystemIntegration();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

@@ -1,0 +1,34 @@
+# @MODULE_NAME@
+
+Generated from GFIR, using the lifecycle in `templates/SimModule.md.in`.
+Edit the input IR and regenerate all three module files together.
+
+## Interface and ownership
+
+@RESOURCES@
+`SetObjectCapacity(@CAPACITY@)` counts direct child modules and physical queues.
+Module references and embedded state do not contribute to that count.
+All physical queues belong to this module. Their endpoint bindings are recorded
+in the generated constructors and are visible in the system DOT graph.
+
+## Cycle behavior
+
+Work and synchronous methods preserve the IR's conditions and operation order.
+The input IR supplies all readiness checks and decides when to write and consume.
+Queue writes become visible during Xfer; pop/read request boundary consumption.
+State writes stage pending values; reads see current values until owner Xfer.
+State arrays contain independent fields. Reset restores their constructor values.
+Work finishes with WorkChildren when children exist. Xfer commits local fields,
+advances owned queues, then visits children. Helpers for empty statically known
+collections are omitted. Module method calls run on the caller thread;
+the model must avoid concurrent writes to the same state instance.
+
+## Log and report contract
+
+Work calls are reported in cycles since Reset. Explicit progress operations
+emit a debug work event and call MarkProgress. Direct Work progress operations
+also increment the owner event count; methods do not mutate that shared counter.
+Explicit termination operations log their reason and request termination.
+The handwritten entry/testbench configures the no-progress threshold and trace.
+No bookkeeping counter alone marks progress. Queue snapshots, DOT, and optional
+parallel child traversal use the normal GFSIM APIs.

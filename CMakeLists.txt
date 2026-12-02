@@ -31,6 +31,12 @@ add_executable(mesh_heavy_benchmark examples/mesh/heavy_benchmark.cpp)
 target_link_libraries(mesh_heavy_benchmark PRIVATE mesh_example_model)
 
 include(CTest)
+add_library(brob_example_model STATIC examples/block_scheduler/BROB.cpp
+            examples/block_scheduler/BROBBench.cpp examples/block_scheduler/BROBSystem.cpp)
+target_link_libraries(brob_example_model PUBLIC gfsim)
+target_include_directories(brob_example_model PUBLIC examples/block_scheduler)
+add_executable(brob_example examples/block_scheduler/main.cpp)
+target_link_libraries(brob_example PRIVATE brob_example_model)
 add_library(method_example_model STATIC examples/methods/MethodTarget.cpp
             examples/methods/MethodCaller.cpp examples/methods/MethodBench.cpp)
 target_link_libraries(method_example_model PUBLIC gfsim)
@@ -39,6 +45,12 @@ add_executable(method_example examples/methods/main.cpp)
 target_link_libraries(method_example PRIVATE method_example_model)
 
 if(BUILD_TESTING)
+    add_executable(brob_test tests/examples/test_brob.cpp)
+    target_link_libraries(brob_test PRIVATE brob_example_model)
+    add_test(NAME brob COMMAND brob_test)
+    add_test(NAME brob_example COMMAND brob_example ${CMAKE_CURRENT_BINARY_DIR}/brob.dot
+             ${CMAKE_CURRENT_BINARY_DIR}/brob.json)
+    set_tests_properties(brob brob_example PROPERTIES TIMEOUT 60)
     add_executable(delayed_consume_test tests/queue/test_delayed_consume.cpp)
     target_link_libraries(delayed_consume_test PRIVATE gfsim)
     add_test(NAME delayed_consume COMMAND delayed_consume_test)
@@ -61,6 +73,9 @@ if(BUILD_TESTING)
     set_tests_properties(bind_module method_interaction method_example PROPERTIES TIMEOUT 60)
     find_program(GFSIM_DOT dot)
     if(GFSIM_DOT)
+        add_test(NAME brob_graph_render COMMAND ${GFSIM_DOT} -Tsvg
+                 ${CMAKE_CURRENT_BINARY_DIR}/brob.dot -o ${CMAKE_CURRENT_BINARY_DIR}/brob.svg)
+        set_tests_properties(brob_graph_render PROPERTIES DEPENDS brob_example)
         add_test(NAME queue_methods_graph_render COMMAND ${GFSIM_DOT} -Tsvg
                  ${CMAKE_CURRENT_BINARY_DIR}/queue-methods.dot
                  -o ${CMAKE_CURRENT_BINARY_DIR}/queue-methods.svg)
@@ -182,3 +197,5 @@ if(BUILD_TESTING)
     target_link_libraries(flush_rid_test PRIVATE gfsim)
     add_test(NAME flush_rid COMMAND flush_rid_test)
 endif()
+
+add_subdirectory(examples/tutorial)

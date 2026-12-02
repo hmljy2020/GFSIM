@@ -1,0 +1,31 @@
+#pragma once
+// GFIR expansion of templates/SimModule.h.in. Generated file; edit the IR.
+#include <array>
+#include <cstdint>
+#include "SimModule.h"
+#include "SimState.h"
+
+namespace gfir_model {
+@FORWARDS@
+class @MODULE_NAME@ final : public gfsim::SimModule {
+public:
+    explicit @MODULE_NAME@(std::string name@CTOR_PARAMS@, gfsim::SimSystem* system = nullptr);
+    void Build() override;
+    void Work() override;
+    void Xfer() override;
+    void Reset() override;
+    void ReportStat() override;
+@METHOD_DECLS@
+    // Construction-only API. Prepare all roots before binding cross-root refs.
+    void gfir_prepare();
+    void gfir_bind_refs(@REF_PARAMS@);
+    void gfir_connect();
+@ACCESSORS@
+private:
+@MEMBERS@
+    bool gfir_prepared_ = false;
+    bool gfir_connected_ = false;
+    std::uint64_t gfir_work_cycles_ = 0;
+    std::uint64_t gfir_progress_events_ = 0;
+};
+} // namespace gfir_model

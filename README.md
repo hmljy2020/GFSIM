@@ -30,8 +30,24 @@ ctest --test-dir build --output-on-failure
 
 The library target is `gfsim`. Applications link to it and include headers from `include/`.
 
+[GFIR v0](tools/gfir/README.md) provides an independently built MLIR compiler
+that emits GFSIM C++11 modules, static connections, state and synchronous methods.
+See the [GFIR API](docs/API/GFIR.md) and executable inputs in `tools/gfir/examples/`.
+The [Calendar mesh example](examples/calendar_mesh/README.md) includes a complete
+3×3 NoC in GFIR, cycle-by-cycle validation, and simulation speed measurements.
+
+For annotated introductory examples, start with the Chinese
+[generation and execution tutorials](examples/tutorial/README.md).
+Three small programs cover scalar queues/state, shared messages/backpressure,
+and fixed module/state tables with methods and parallel execution.
+
 For a runnable request/reply example, see [the counter exchange](examples/counter/CounterSystem.md).
 Build and run `counter_example` to watch a client send two additions and verify the counter's replies cycle by cycle.
+
+For out-of-order completion with in-order retirement, see the minimal
+[block reorder buffer](examples/block_scheduler/BROBSystem.md).
+Run `./build/brob_example build/brob.dot build/brob.json` to observe six blocks
+passing through allocation, completion, and retirement.
 
 For module methods and shared state, see the [method example](examples/methods/MethodBench.md).
 Run `./build/method_example 4 build/methods.dot` to check two callers updating

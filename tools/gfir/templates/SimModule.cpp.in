@@ -1,0 +1,62 @@
+// GFIR expansion of templates/SimModule.cpp.in. Generated file; edit the IR.
+#include "@MODULE_NAME@.h"
+@INCLUDES@
+namespace gfir_model {
+@MODULE_NAME@::@MODULE_NAME@(std::string name@CTOR_PARAMS@, gfsim::SimSystem* system)
+    : gfsim::SimModule(name, system)@INITIALIZERS@
+{
+@CONSTRUCTOR@}
+
+void @MODULE_NAME@::gfir_prepare()
+{
+    if (gfir_prepared_) return;
+    SetObjectCapacity(@CAPACITY@);
+@PREPARE@    gfir_prepared_ = true;
+}
+
+void @MODULE_NAME@::gfir_bind_refs(@REF_PARAMS@)
+{
+@BIND_REFS@}
+
+void @MODULE_NAME@::gfir_connect()
+{
+    if (gfir_connected_) return;
+@REQUIRED_REFS@@CONNECT@    gfir_connected_ = true;
+}
+
+void @MODULE_NAME@::Build()
+{
+    gfir_prepare();
+    gfir_connect();
+    BuildInnerQueues();
+    BuildChildren();
+}
+
+void @MODULE_NAME@::Work()
+{
+    ++gfir_work_cycles_;
+@WORK@@WORK_CHILDREN@
+}
+
+void @MODULE_NAME@::Xfer()
+{
+@XFER@@ADVANCE_QUEUES@@XFER_CHILDREN@
+}
+
+void @MODULE_NAME@::Reset()
+{
+    gfir_work_cycles_ = 0;
+    gfir_progress_events_ = 0;
+@RESET@    ResetInnerQueues();
+    ResetChildren();
+}
+
+void @MODULE_NAME@::ReportStat()
+{
+    Report().ReportTitle(Name() + " stats since Reset");
+    Report().ReportVal("Work calls (cycles since Reset)", gfir_work_cycles_);
+    Report().ReportVal("Explicit Work progress (events since Reset)", gfir_progress_events_);
+@REPORT@    ReportChildren();
+}
+
+@METHODS@} // namespace gfir_model

@@ -49,6 +49,36 @@ void WorkDoesNotAdvance()
     GFSIM_ASSERT(q.Size() == 1 && q.Front() == 20 && q.SizeW() == 0);
 }
 
+void EmptyAdvancement()
+{
+    SimQueue<int> q("empty_boundary");
+    q.InitMaxSize(1);
+    q.Xfer();
+    GFSIM_ASSERT(q.WRBothEmpty() && !q.Full());
+    q.Write(7);
+    // Exclusive maintenance removes data but leaves a spent write budget.
+    q.GetRawWriteData().clear();
+    q.GetRawDelayCycle().clear();
+    GFSIM_ASSERT(q.Full());
+    q.setStall();
+    q.Xfer();
+    GFSIM_ASSERT(q.WRBothEmpty() && !q.Full() && q.getStall());
+    q.GetRawDelayCycle().push_back(3);
+    q.Xfer(); // Stall still suppresses advancement/metadata validation.
+    GFSIM_ASSERT(q.GetRawDelayCycle().front() == 3);
+    q.unsetStall();
+    Reject([&] { q.Xfer(); }); // Empty fast path must retain this invariant.
+    q.Reset();
+    q.Write(9);
+    q.Xfer();
+    q.Pop();
+    q.GetRawReadData().clear();
+    Reject([&] { q.Xfer(); }); // A pending pop cannot take the empty fast path.
+    q.Reset();
+    q.Xfer();
+    GFSIM_ASSERT(q.WRBothEmpty() && !q.Full());
+}
+
 void VisibleFront()
 {
     SimQueue<int> q("visible");
@@ -229,6 +259,7 @@ void MaintenanceFlush()
 int main()
 {
     WorkDoesNotAdvance();
+    EmptyAdvancement();
     VisibleFront();
     InvalidConsumption();
     AdmissionLatencyAndStall();
