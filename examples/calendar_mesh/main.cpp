@@ -134,7 +134,7 @@ void selfTest(const std::string& traffic)
     run.sim.GetReporter().SetOutput(report);
     GFSIM_ASSERT(run.bench->Mesh()->Objects().size() == 34);
     GFSIM_ASSERT(run.bench->Mesh()->Submodules().size() == 10);
-    GFSIM_ASSERT(run.bench->Mesh()->gfir_get_calendar()->Objects().empty());
+    GFSIM_ASSERT(run.bench->Controller()->Objects().empty());
     std::vector<std::array<std::uint32_t, 6>> first;
     for (unsigned round = 0; round < 2; ++round) {
         run.sim.Reset();
@@ -148,7 +148,7 @@ void selfTest(const std::string& traffic)
         }
         GFSIM_ASSERT(run.sim.NeedTerminate() && !run.sim.IsDeadlocked());
         GFSIM_ASSERT(run.bench->StimuliSent() == 3 && run.bench->OutputsChecked() == 3);
-        GFSIM_ASSERT(run.bench->Mesh()->gfir_get_calendar()->Time() == 255);
+        GFSIM_ASSERT(run.bench->Controller()->Time() == 255);
     }
     run.sim.ReportStat();
     GFSIM_ASSERT(log.str().find("progress event") != std::string::npos);

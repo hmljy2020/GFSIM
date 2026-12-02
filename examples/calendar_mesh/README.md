@@ -53,6 +53,9 @@ build/calendar-mesh/calendar-mesh examples/calendar_mesh/traffic.tsv 21 \
 
 生成的每个模块的 `.h/.cpp/.md` 位于 `build/calendar-mesh/generated/`，均由 GFIR 模板生成；没有手写或修改生成 C++ 的模型逻辑。DOT 可用 `dot -Tsvg` 渲染。测试脚本检测到 dot 时也会自动生成 SVG。
 
+另有独立的[手写 C++ 对照实现](handwritten/README.md)，复用同一测试台和测速程序，
+用于比较直接编写 GFSIM 与 GFIR 生成代码的性能。
+
 `traffic.tsv` 产生 3 次源注入、10 个 flit-hop、7 次本地交付；`benchmark.tsv` 使用另一组 L 位，产生 3／10／9。CSV 的六列为 cycle、injected、sent、readable、delivered、faults，节点掩码的位号为节点编号，边掩码按 `(源, 目的)` 字典序排列。故障返回码 2，非法输入返回码 1。
 
 `generate.py --depth 1 output.mlir` 可生成小容量版本。CMake 的 `CALENDAR_IR` 可指定其他 GFIR 文件；默认验证轨迹针对深度 4 的内置模型，改变预约或深度后应使用对应预期。
@@ -77,3 +80,44 @@ taskset -c 15 build/calendar-mesh/calendar-mesh --benchmark \
 单线程、CPU 15，关闭日志和 trace。复用已构建模型；预生成输入、构建、预热、文件输出不计时，Reset、Step、六个输出读取、逐拍周期/故障检查和计数包含在计时内。累计计数在计时后验证。每个 epoch 必须产生 3 次源注入、10 个 flit-hop、9 次交付。
 
 预热并标定每样本约 0.8 秒，17 拍和 256 拍窗口交错测量 7 次。17 拍是 t=0..16 的完整传输窗口；256 拍使用相同流量，增加 239 拍空闲。分子只统计工作负载的逻辑 NoC 周期，Reset 开销计入分母。具体机器、工具链和原始结果见 [results/README.md](results/README.md)。
+
+## 性能对比结论
+
+在当前模型、相同队列和模块结构下，**优化后的 GFIR 生成版已经接近这份手写
+GFSIM C++ 的速度**。手写版在 17 拍窗口快约 1.19%，在 256 拍窗口快约
+5.62%，没有再次出现数量级提升。
+
+2026-12-02 在 Kunpeng-920 上实测，固定 CPU 15、单线程，统一使用
+Clang 22.1.8、GCC 14.4 标准库及 sysroot、C++11、`-O2 -DNDEBUG`，无 LTO。
+两版共用运行库、测试台、输入和上述计时程序，全部 GFSIM_ASSERT 保持启用。
+以下是最后一轮每窗口七次采样的中位数，生成版也在本轮重新测量：
+
+| 窗口 | GFIR 生成版（周期/s） | 手写 C++（周期/s） | 手写版提升 |
+| --- | ---: | ---: | ---: |
+| 17 拍 | 1,487,808 | 1,505,522 | 1.19% |
+| 256 拍 | 2,134,557 | 2,254,479 | 5.62% |
+
+首轮按“生成版、手写版”的顺序测量，提升分别为 0.95% 和 5.81%；末轮交换
+顺序，结果相近。256 拍比 17 拍多出的 239 拍为空闲，周期吞吐更高不代表有效
+flit 吞吐更高。17 拍差距较小；这些结果只适用于本次模型、结构和工具链，
+不代表手写代码的性能上限或 GFIR 对其他模型的固定开销。
+
+手写版使用常量预约表和循环，仅检查选中出口的容量，并允许 C++ 内联简单
+Router 判定和状态 getter。两版均保留 24 条原生 SimQueue、同一 Router 类型
+的九个实例、一个 Calendar、七个 SimState、完整队列延迟、全网故障取消和
+逐拍 Work/Xfer，没有通过跳过空闲周期或预计算输出加速。
+
+正确性方面，深度 4 和深度 1 各对照 137 组输入，共 274 组，退出码、六列
+逐拍输出及完整队列 trace JSON 一致。容量 1 的阻塞测试确认首个头部完整
+保留、第二次写入取消；复位、时间饱和、终止、死锁、日志、报告及拓扑验证
+均通过，核心 C++11 构建与 38 项 CTest 也通过。
+
+此前 GFIR 模型、生成器和运行库的联合优化，相对优化前 GFIR 版已获得
+17 拍 12.73×、256 拍 16.81× 的提升。这是另一次优化前后实验，不能将全部
+收益归因于 GFIR 表达重写，也不能与本次手写对照混用基准数据。
+
+手写核心实现见 [Calendar.cpp](handwritten/Calendar.cpp)，构建和复现说明见
+[手写版 README](handwritten/README.md)。本轮原始结果为
+[GFIR 生成版](results/kunpeng920-gfir-comparison-final.csv)和
+[手写版](results/kunpeng920-handwritten-comparison-final.csv)；此前优化过程见
+[性能记录](results/README.md)。

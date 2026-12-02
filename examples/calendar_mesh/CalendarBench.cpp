@@ -6,10 +6,15 @@ CalendarBench::CalendarBench(gfsim::SimSystem* sim, const std::vector<CalendarIn
 void CalendarBench::Build()
 {
     SetObjectCapacity(1);
-    mesh_ = std::make_shared<gfir_model::CalendarMesh>("mesh");
+    mesh_ = std::make_shared<calendar_model::CalendarMesh>("mesh");
     AddSubmodule(mesh_);
+#ifdef CALENDAR_HANDWRITTEN
+    mesh_->Prepare();
+    calendar_ = BindModule(mesh_->GetCalendar());
+#else
     mesh_->gfir_prepare();
     calendar_ = BindModule(mesh_->gfir_get_calendar());
+#endif
     BuildInnerQueues();
     BuildChildren();
 }
